@@ -1,0 +1,165 @@
+// Vlynah Afriq Wears — database tables
+// Docs: https://pris.ly/d/prisma-schema
+//
+// Money is stored as whole numbers in the smallest unit of the shop's
+// currency (e.g. kobo or cents), so 12500.00 is stored as 1250000.
+// This avoids rounding errors.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------- Shop ----------
+
+model Product {
+  id          String   @id @default(cuid())
+  slug        String   @unique // used in the web address, e.g. /products/ankara-wrap-dress
+  name        String
+  category    String // "women" | "men" | "accessories"
+  description String   @default("")
+  price       Int // smallest currency unit
+  stock       Int? // empty = made to order
+  sizes       String   @default("") // comma-separated, e.g. "XS,S,M,L,XL,Custom"
+  prints      String   @default("") // comma-separated, e.g. "Royal Gold,Midnight Blue"
+  isNew       Boolean  @default(true)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  images     ProductImage[]
+  orderItems OrderItem[]
+
+  @@index([category])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  path      String // where the uploaded photo is stored
+  alt       String  @default("")
+  position  Int     @default(0) // order shown on the product page
+
+  @@index([productId])
+}
+
+// ---------- Orders & bank-transfer payments ----------
+
+model Order {
+  id     String @id @default(cuid())
+  number Int    @unique // shown to customers as #VA-1001
+
+  // Contact
+  email String
+  phone String // phone / WhatsApp
+
+  // Delivery address
+  firstName String
+  lastName  String
+  street    String
+  city      String
+  region    String
+  country   String
+
+  // Delivery method chosen at checkout
+  deliveryMethodId String?
+  deliveryMethod   DeliveryMethod? @relation(fields: [deliveryMethodId], references: [id], onDelete: SetNull)
+  deliveryName     String // copied at order time so old orders keep their details
+  deliveryFee      Int
+
+  subtotal Int
+  total    Int
+
+  // "PAYMENT_TO_CHECK" | "PAID" | "NOT_RECEIVED" | "SHIPPED" | "CANCELLED"
+  status String @default("PAYMENT_TO_CHECK")
+
+  // Bank transfer
+  paymentReference String // what the customer was told to use (their full name)
+  customerSaysPaid Boolean   @default(false) // ticked "I have made the transfer"
+  receiptPath      String? // uploaded receipt screenshot / PDF
+  paidAt           DateTime? // when the owner confirmed the money arrived
+  shippedAt        DateTime?
+  adminNote        String    @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items OrderItem[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  // Copied at order time, so the order stays correct if the product changes later
+  name      String
+  size      String @default("")
+  print     String @default("")
+  quantity  Int
+  unitPrice Int
+
+  @@index([orderId])
+}
+
+model DeliveryMethod {
+  id       String  @id @default(cuid())
+  name     String // e.g. "Standard delivery"
+  note     String  @default("") // e.g. "3–5 working days"
+  fee      Int
+  isActive Boolean @default(true)
+  position Int     @default(0)
+  orders   Order[]
+}
+
+// ---------- Admin ----------
+
+model AdminUser {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String    @default("")
+  passwordHash   String // bcrypt hash, never the password itself
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime? // set after 5 wrong tries, for 15 minutes
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  resetTokens PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  adminId   String
+  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique // only a hash of the emailed link's token is stored
+  expiresAt DateTime // 30 minutes after it is created
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([adminId])
+}
+
+// ---------- Shop settings (one row) ----------
+// The owner's bank details live here so she can change them from the
+// admin area, instead of them being written into the website's code.
+
+model ShopSettings {
+  id                Int    @id @default(1)
+  currency          String @default("NGN") // change to the shop's currency
+  bankAccountName   String @default("")
+  bankName          String @default("")
+  bankAccountNumber String @default("")
+  whatsappNumber    String @default("")
+  freeDeliveryOver  Int? // empty = no free delivery offer
+  nextOrderNumber   Int    @default(1001)
+}
