@@ -2,7 +2,7 @@
 // Docs: https://pris.ly/d/prisma-schema
 //
 // Money is stored as whole numbers in the smallest unit of the shop's
-// currency (e.g. kobo or cents), so 12500.00 is stored as 1250000.
+// currency (pesewas for Ghana cedis), so GH₵125.00 is stored as 12500.
 // This avoids rounding errors.
 
 generator client {
@@ -125,14 +125,15 @@ model DeliveryMethod {
 // ---------- Admin ----------
 
 model AdminUser {
-  id             String    @id @default(cuid())
-  email          String    @unique
-  name           String    @default("")
-  passwordHash   String // bcrypt hash, never the password itself
-  failedAttempts Int       @default(0)
-  lockedUntil    DateTime? // set after 5 wrong tries, for 15 minutes
-  lastLoginAt    DateTime?
-  createdAt      DateTime  @default(now())
+  id                String    @id @default(cuid())
+  email             String    @unique
+  name              String    @default("")
+  passwordHash      String // bcrypt hash, never the password itself
+  failedAttempts    Int       @default(0)
+  lockedUntil       DateTime? // set after 5 wrong tries, for 15 minutes
+  lastLoginAt       DateTime?
+  passwordChangedAt DateTime? // sessions from before this time are signed out
+  createdAt         DateTime  @default(now())
 
   resetTokens PasswordResetToken[]
 }
@@ -155,7 +156,7 @@ model PasswordResetToken {
 
 model ShopSettings {
   id                Int    @id @default(1)
-  currency          String @default("NGN") // change to the shop's currency
+  currency          String @default("GHS") // Ghana cedi (GH₵)
   bankAccountName   String @default("")
   bankName          String @default("")
   bankAccountNumber String @default("")

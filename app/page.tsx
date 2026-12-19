@@ -1,69 +1,171 @@
 import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { ProductGrid } from "@/components/product-grid";
+import { SiteFooter } from "@/components/site-footer";
+import { AnnouncementBar, SiteHeader } from "@/components/site-header";
+import { formatPrice } from "@/lib/money";
+import { CATEGORIES, getHomeProducts, getShopSettings } from "@/lib/shop";
 
-export default function Home() {
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <Suspense fallback={<div className="h-[38px] bg-gold" />}>
+        <AnnouncementBar />
+      </Suspense>
+      <SiteHeader />
+      <main className="flex-1">
+        <Hero />
+        <PatternStrip />
+        <section id="shop" className="mx-auto flex max-w-[1240px] scroll-mt-6 flex-col gap-8 px-6 py-[72px]">
+          <Suspense fallback={<p className="text-muted">Loading the collection…</p>}>
+            <HomeProducts />
+          </Suspense>
+        </section>
+        <Values />
+        <Newsletter />
       </main>
-    </div>
+      <SiteFooter />
+    </>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-12 px-6 py-[72px]">
+      <div className="flex min-w-0 flex-[1_1_460px] flex-col gap-6">
+        <span className="text-[13px] font-semibold tracking-[0.3em] text-gold">NEW SEASON COLLECTION</span>
+        <h1 className="text-5xl font-bold leading-[1.05] sm:text-[64px]">
+          Wear your heritage <em className="font-medium text-gold">in gold.</em>
+        </h1>
+        <p className="max-w-[480px] text-lg leading-relaxed text-muted">
+          Bold African prints and tailored pieces, made for the moments you want to be remembered.
+        </p>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Link href="#shop" className="bg-gold px-8 py-4 text-[15px] font-semibold tracking-[0.04em] text-background hover:bg-gold-light hover:text-background">
+            Shop the collection
+          </Link>
+          <Link href="#about" className="border border-gold px-8 py-[15px] text-[15px] font-semibold tracking-[0.04em] text-gold hover:text-gold-light">
+            Our story
+          </Link>
+        </div>
+      </div>
+      <div className="relative min-w-0 flex-[1_1_420px]">
+        {/* Placeholder photo (Unsplash, Delight Dzansi): replace with the shop's own before launch */}
+        <div className="relative aspect-[4/5] w-full overflow-hidden border border-[#3a3320] bg-[#1a1710]">
+          <Image
+            src="/images/hero.jpg"
+            alt="Woman wearing a wide-sleeved Ankara print top"
+            fill
+            preload
+            sizes="(max-width: 900px) 100vw, 600px"
+            className="object-cover object-top"
+          />
+        </div>
+        <div className="absolute bottom-8 left-0 flex flex-col gap-1 border border-gold bg-background px-5 py-4 sm:-left-5">
+          <span className="text-xs tracking-[0.2em] text-gold">HANDMADE</span>
+          <span className="text-xl font-medium">Tailored to order</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PatternStrip() {
+  return (
+    <div
+      aria-hidden="true"
+      className="h-7 border-y border-gold opacity-55"
+      style={{
+        backgroundImage:
+          "repeating-linear-gradient(45deg, var(--color-gold) 0 2px, transparent 2px 14px), repeating-linear-gradient(-45deg, var(--color-gold) 0 2px, transparent 2px 14px)",
+      }}
+    />
+  );
+}
+
+async function HomeProducts() {
+  const [products, settings] = await Promise.all([getHomeProducts(), getShopSettings()]);
+  const gridProducts = products.map((p) => ({ ...p, priceLabel: formatPrice(p.price, settings.currency) }));
+  return <ProductGrid products={gridProducts} categories={CATEGORIES} />;
+}
+
+const VALUES = [
+  {
+    title: "Authentic prints",
+    body: "Fabrics chosen for colour, weight and story.",
+    icon: <path d="M12 3l2.6 5.6 6 .7-4.4 4.1 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z" />,
+  },
+  {
+    title: "Made to measure",
+    body: "Send your sizes and we tailor the fit to you.",
+    icon: (
+      <>
+        <path d="M4 20L20 4" />
+        <circle cx="6" cy="6" r="2.5" />
+        <circle cx="6" cy="18" r="2.5" />
+        <path d="M8 8l12 12" />
+      </>
+    ),
+  },
+  {
+    title: "Delivered to you",
+    body: "Carefully packed and shipped to your door.",
+    icon: (
+      <>
+        <path d="M3 7h11v9H3z" />
+        <path d="M14 10h4l3 3v3h-7" />
+        <circle cx="7" cy="18" r="2" />
+        <circle cx="17" cy="18" r="2" />
+      </>
+    ),
+  },
+];
+
+function Values() {
+  return (
+    <section id="about" className="relative scroll-mt-6 overflow-hidden border-y border-line bg-panel">
+      {/* Placeholder photo (Unsplash, Eva Blue), darkened so the text stays readable */}
+      <Image src="/images/fabric.jpg" alt="" fill sizes="100vw" className="object-cover" />
+      <div aria-hidden="true" className="absolute inset-0 bg-[#0b0b0b]/85" />
+      <div className="relative mx-auto grid max-w-[1240px] grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-8 px-6 py-[72px]">
+        {VALUES.map((v) => (
+          <div key={v.title} className="flex flex-col gap-2.5">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" className="text-gold">
+              {v.icon}
+            </svg>
+            <h3 className="text-[22px] font-medium">{v.title}</h3>
+            <p className="text-[15px] leading-relaxed text-muted">{v.body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Newsletter() {
+  return (
+    <section className="mx-auto flex max-w-[760px] flex-col items-center gap-5 px-6 py-20 text-center">
+      <h2 className="text-4xl font-bold">
+        Join the <span className="text-gold">Vlynah</span> circle
+      </h2>
+      <p className="text-base leading-relaxed text-muted">Be first to hear about new drops and private offers.</p>
+      {/* Sign-ups are not saved yet; this form will be connected in a later step. */}
+      <form className="flex w-full max-w-[520px] flex-wrap justify-center gap-2">
+        <label htmlFor="newsletter-email" className="sr-only">
+          Email address
+        </label>
+        <input
+          id="newsletter-email"
+          type="email"
+          required
+          placeholder="Your email address"
+          className="h-[52px] min-w-0 flex-[1_1_260px] border border-[#3a3320] bg-panel px-[18px] text-[15px] text-foreground placeholder:text-[#8c846e] focus:border-gold focus:outline-none"
+        />
+        <button type="submit" className="h-[52px] cursor-pointer bg-gold px-7 text-[15px] font-semibold text-background hover:bg-gold-light">
+          Subscribe
+        </button>
+      </form>
+    </section>
   );
 }
