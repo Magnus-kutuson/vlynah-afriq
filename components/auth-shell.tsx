@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Logo } from "@/components/brand";
 import type { ReactNode } from "react";
 
 // Split-screen frame used by the sign-in pages: a brand panel on the left,
@@ -33,7 +34,7 @@ export function AuthShell({ eyebrow, title, text, image, children }: Props) {
             }}
           />
         )}
-        <div className="relative">
+        <div className="relative w-fit [filter:drop-shadow(0_1px_8px_rgba(0,0,0,0.9))]">
           <Logo />
         </div>
         <div className="relative flex max-w-[420px] flex-col gap-3.5">
