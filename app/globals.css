@@ -15,10 +15,39 @@
   --color-line: #2a2618;
   --color-muted: #bdb6a3;
   --font-sans: var(--font-bai-jamjuree);
+  --font-display: var(--font-cinzel), Georgia, serif;
+  --font-script: var(--font-great-vibes), cursive;
+}
+
+/* Gold lettering like the logo artwork: light at the top, deep gold below. */
+.gold-text {
+  background: linear-gradient(180deg, #fbeeb8 0%, #e6c35c 45%, #b8892a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-bai-jamjuree), system-ui, sans-serif;
+}
+
+/* Loading screen shown when a page is opened or refreshed (SplashScreen in
+   components/spinner.tsx). It stays for 0.6s, fades out over 0.3s, then stops
+   covering the page so clicks go through. */
+@keyframes splash-out {
+  0%,
+  66% {
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.splash {
+  animation: splash-out 0.9s ease-out forwards;
 }

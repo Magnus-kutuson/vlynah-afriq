@@ -12,7 +12,7 @@ export default function AccountAuthLayout({ children }: LayoutProps<"/">) {
           Wear your heritage <em className="font-medium text-gold">in gold.</em>
         </>
       }
-      text="Save your details for faster checkout and keep track of every order."
+      text="Your account keeps your details ready at checkout and tracks every order."
       image={{ src: "/images/hero.jpg", alt: "" }}
     >
       {children}

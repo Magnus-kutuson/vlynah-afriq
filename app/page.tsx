@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { AnnouncementBar, SiteHeader } from "@/components/site-header";
 import { formatPrice } from "@/lib/money";
 import { CATEGORIES, getHomeProducts, getShopSettings } from "@/lib/shop";
+import { LoadingNote } from "@/components/spinner";
 
 export default function HomePage() {
   return (
@@ -18,7 +19,7 @@ export default function HomePage() {
         <Hero />
         <PatternStrip />
         <section id="shop" className="mx-auto flex max-w-[1240px] scroll-mt-6 flex-col gap-8 px-6 py-[72px]">
-          <Suspense fallback={<p className="text-muted">Loading the collection…</p>}>
+          <Suspense fallback={<LoadingNote>Loading the collection…</LoadingNote>}>
             <HomeProducts />
           </Suspense>
         </section>
@@ -125,8 +126,18 @@ const VALUES = [
 function Values() {
   return (
     <section id="about" className="relative scroll-mt-6 overflow-hidden border-y border-line bg-panel">
-      {/* Placeholder photo (Unsplash, Eva Blue), darkened so the text stays readable */}
-      <Image src="/images/fabric.jpg" alt="" fill sizes="100vw" className="object-cover" />
+      {/* Placeholder photo (Unsplash, Eva Blue), darkened so the text stays readable.
+          Only 15% of it shows through the overlay, so a small, low-quality copy stretched to
+          fit looks the same: about 80 KB instead of 270 KB. The sizes value makes every
+          screen, including sharp phone screens, pick the 640px-wide copy. */}
+      <Image
+        src="/images/fabric.jpg"
+        alt=""
+        fill
+        sizes="(min-resolution: 2dppx) 320px, 640px"
+        quality={40}
+        className="object-cover"
+      />
       <div aria-hidden="true" className="absolute inset-0 bg-[#0b0b0b]/85" />
       <div className="relative mx-auto grid max-w-[1240px] grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-8 px-6 py-[72px]">
         {VALUES.map((v) => (

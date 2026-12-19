@@ -4,6 +4,7 @@ import { getCartCount } from "@/lib/cart";
 import { getCustomer } from "@/lib/customer-auth";
 import { formatPrice } from "@/lib/money";
 import { getShopSettings } from "@/lib/shop";
+import { Logo } from "@/components/brand";
 
 const NAV = [
   { href: "/#shop", label: "Shop" },
@@ -50,23 +51,6 @@ function AccountLinkShell({ label, href }: { label?: string; href: string }) {
         <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
       </svg>
       {label}
-    </Link>
-  );
-}
-
-export function Logo() {
-  return (
-    <Link href="/" className="flex items-center gap-3 text-foreground hover:text-foreground">
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0">
-        <rect x="9" y="9" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" transform="rotate(45 20 20)" className="text-gold" />
-        <text x="20" y="25.5" textAnchor="middle" fontSize="15" fontWeight="700" className="fill-gold">
-          V
-        </text>
-      </svg>
-      <span className="flex flex-col leading-[1.1]">
-        <span className="text-[22px] font-bold tracking-[0.06em]">VLYNAH</span>
-        <span className="text-[11px] tracking-[0.32em] text-gold">AFRIQ WEARS</span>
-      </span>
     </Link>
   );
 }

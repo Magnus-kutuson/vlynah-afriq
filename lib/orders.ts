@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { getCustomer } from "@/lib/customer-auth";
 import { db } from "@/lib/db";
 import { isOrderStatus, type OrderStatus } from "@/lib/order-status";
 
@@ -8,7 +9,7 @@ export const ORDERS_TAG = "orders";
 
 /**
  * The customer's recent order ids on this device (newest first). Lets them see
- * their confirmation page and upload a receipt later, without an account.
+ * their confirmation page and upload a receipt right after ordering.
  */
 export const RECENT_ORDERS_COOKIE = "vlynah_orders";
 
@@ -30,13 +31,17 @@ export type CustomerOrderView = {
   hasReceipt: boolean;
 };
 
-/** An order placed on this device, for its confirmation page. Null if it isn't theirs. */
+/**
+ * An order for its confirmation page: one of the signed-in shopper's own orders,
+ * or one placed on this device. Null if it isn't theirs.
+ */
 export async function getCustomerOrder(number: number): Promise<CustomerOrderView | null> {
   if (!Number.isInteger(number)) return null;
-  const ids = await recentOrderIds();
-  if (ids.length === 0) return null;
+  const [ids, customer] = await Promise.all([recentOrderIds(), getCustomer()]);
+  const owners = [...(ids.length ? [{ id: { in: ids } }] : []), ...(customer ? [{ customerId: customer.id }] : [])];
+  if (owners.length === 0) return null;
   const o = await db.order.findFirst({
-    where: { number, id: { in: ids } },
+    where: { number, OR: owners },
     include: { items: true },
   });
   if (!o) return null;

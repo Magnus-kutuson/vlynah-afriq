@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { addToCart } from "@/app/actions/cart";
+import { Spinner } from "@/components/spinner";
 
 type Props = {
   productId: string;
@@ -62,7 +63,14 @@ export function AddToCart({ productId, productName, priceLabel, sizes, prints, d
               }}
               className="flex h-10 cursor-pointer items-center border border-gold px-3.5 text-[13px] font-semibold text-gold hover:bg-gold hover:text-background disabled:cursor-wait disabled:opacity-60"
             >
-              {pending ? "Adding…" : "Add +"}
+              {pending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner size={14} />
+                  Adding…
+                </span>
+              ) : (
+                "Add +"
+              )}
             </button>
           )
         )}
@@ -112,9 +120,16 @@ export function AddToCart({ productId, productName, priceLabel, sizes, prints, d
               type="button"
               disabled={pending}
               onClick={submit}
-              className="h-11 flex-1 cursor-pointer bg-gold text-sm font-semibold text-background hover:bg-gold-light disabled:cursor-wait disabled:opacity-60"
+              className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 bg-gold text-sm font-semibold text-background hover:bg-gold-light disabled:cursor-wait disabled:opacity-60"
             >
-              {pending ? "Adding…" : "Add to cart"}
+              {pending ? (
+                <>
+                  <Spinner size={16} />
+                  Adding…
+                </>
+              ) : (
+                "Add to cart"
+              )}
             </button>
             <button
               type="button"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { Spinner } from "@/components/spinner";
 
 // Small building blocks shared by the admin sign-in forms.
 
@@ -39,9 +40,16 @@ export function SubmitButton({ pending, children, pendingText }: { pending: bool
     <button
       type="submit"
       disabled={pending}
-      className="h-[54px] cursor-pointer bg-gold text-base font-semibold tracking-[0.04em] text-background hover:bg-gold-light disabled:cursor-wait disabled:opacity-70"
+      className="flex h-[54px] cursor-pointer items-center justify-center gap-2.5 bg-gold text-base font-semibold tracking-[0.04em] text-background hover:bg-gold-light disabled:cursor-wait disabled:opacity-70"
     >
-      {pending ? pendingText : children}
+      {pending ? (
+        <>
+          <Spinner size={18} />
+          {pendingText}
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }
@@ -60,5 +68,14 @@ export function Heading({ title, children }: { title: string; children?: ReactNo
       <h1 className="text-4xl font-bold sm:text-[40px]">{title}</h1>
       {children && <p className="text-[15px] leading-relaxed text-muted">{children}</p>}
     </div>
+  );
+}
+
+/** Shown on sign-in and sign-up when the shopper was sent there from checkout. */
+export function CheckoutNote() {
+  return (
+    <p role="status" className="border border-gold/60 bg-[#14110a] px-4 py-3 text-sm leading-relaxed text-foreground">
+      You need an account to check out. Sign in or create one, and we’ll take you straight back. Your cart is saved.
+    </p>
   );
 }
