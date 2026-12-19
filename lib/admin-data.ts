@@ -59,3 +59,31 @@ export async function getAdminSettings() {
   ]);
   return { settings, delivery };
 }
+
+/** Numbers for the dashboard: orders waiting on the owner, and this month's takings. */
+export async function getAdminStats() {
+  await requireAdmin();
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const [counts, sales, settings, activeDelivery] = await Promise.all([
+    getOrderCounts(),
+    // Money actually received this month: orders marked paid (or since shipped).
+    db.order.aggregate({
+      where: { status: { in: ["PAID", "SHIPPED"] }, paidAt: { gte: monthStart } },
+      _sum: { total: true },
+      _count: { _all: true },
+    }),
+    db.shopSettings.findUnique({ where: { id: 1 } }),
+    db.deliveryMethod.count({ where: { isActive: true } }),
+  ]);
+  const bankComplete = Boolean(settings?.bankAccountName && settings?.bankName && settings?.bankAccountNumber);
+  return {
+    counts,
+    salesThisMonth: sales._sum.total ?? 0,
+    paidOrdersThisMonth: sales._count._all,
+    monthName: now.toLocaleDateString("en-GH", { month: "long" }),
+    currency: settings?.currency ?? "GHS",
+    checkoutOpen: bankComplete && activeDelivery > 0,
+    missing: [!bankComplete && "your bank details", activeDelivery === 0 && "a delivery option"].filter(Boolean).join(" and "),
+  };
+}
