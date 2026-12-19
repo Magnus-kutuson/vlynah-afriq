@@ -7,6 +7,7 @@ import { getCart } from "@/lib/cart";
 import { requireCustomer } from "@/lib/customer-auth";
 import { getBankDetails, getDeliveryOptions, getShopSettings } from "@/lib/shop";
 import { CheckoutForm } from "./checkout-form";
+import { ConfirmEmailNote } from "./confirm-email-note";
 import { LoadingNote } from "@/components/spinner";
 
 export const metadata: Metadata = {
@@ -49,6 +50,9 @@ async function Checkout() {
   const [cart, bank, delivery, settings] = await Promise.all([getCart(), getBankDetails(), getDeliveryOptions(), getShopSettings()]);
 
   if (cart.items.length === 0 || cart.hasProblems) redirect("/cart");
+
+  // New shoppers confirm their email (by the emailed link) before their first order.
+  if (!customer.emailConfirmed) return <ConfirmEmailNote email={customer.email} />;
 
   if (!bank.isComplete || delivery.length === 0) {
     return (

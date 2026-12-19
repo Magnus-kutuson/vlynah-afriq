@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { updateSettings, type AdminResult } from "@/app/actions/admin";
 import { formatPrice } from "@/lib/money";
-import { AdminField, AdminInput, amountToInput, ResultMessage, SaveButton } from "./admin-form-ui";
+import { AdminField, AdminInput, amountToInput, ResultMessage, SaveButton } from "@/components/admin-ui";
 
 type Values = {
   bankAccountName: string;

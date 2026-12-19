@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { sendNewOrderAlert, sendOrderReceivedEmail } from "@/lib/order-emails";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
@@ -9,7 +11,8 @@ import { getCustomer } from "@/lib/customer-auth";
 import { db } from "@/lib/db";
 import { ORDERS_TAG, RECENT_ORDERS_COOKIE } from "@/lib/orders";
 import { PRODUCTS_TAG } from "@/lib/shop";
-import { saveUpload } from "@/lib/uploads";
+import { clientIp, hit, waitMessage } from "@/lib/rate-limit";
+import { deleteUpload, saveUpload } from "@/lib/uploads";
 
 const checkoutSchema = z.object({
   email: z.email("Please enter a valid email address.").max(200),
@@ -62,6 +65,24 @@ async function submitOrder(formData: FormData): Promise<CheckoutState> {
   const customer = await getCustomer();
   if (!customer) {
     return { status: "error", message: "You're no longer signed in. Please sign in again to place your order.", needsSignIn: true };
+  }
+
+  if (!customer.emailConfirmed) {
+    return { status: "error", message: "Please confirm your email first: click the link we emailed you, then try again." };
+  }
+
+  // Orders hold stock before they're paid for, so limit how many one account
+  // can place, and how many can sit unpaid, so nobody can empty the shop.
+  const wait = hit(`order:${customer.id}`, { max: 5, windowMinutes: 10 });
+  if (wait) return { status: "error", message: waitMessage(wait) };
+  const unpaid = await db.order.count({
+    where: { customerId: customer.id, status: { in: ["PAYMENT_TO_CHECK", "NOT_RECEIVED"] } },
+  });
+  if (unpaid >= MAX_UNPAID_ORDERS) {
+    return {
+      status: "error",
+      message: `You have ${unpaid} orders waiting for payment. Please pay for those (or contact us on WhatsApp) before placing another.`,
+    };
   }
 
   const parsed = checkoutSchema.safeParse(Object.fromEntries(formData));
@@ -165,6 +186,8 @@ async function submitOrder(formData: FormData): Promise<CheckoutState> {
       });
     });
   } catch (e) {
+    // The order wasn't saved, so don't keep its receipt file.
+    if (receiptName) await deleteUpload("receipts", receiptName);
     if (e instanceof OutOfStockError) {
       return { status: "error", message: `Sorry, ${e.productName} just sold out. Please update your cart.` };
     }
@@ -176,9 +199,18 @@ async function submitOrder(formData: FormData): Promise<CheckoutState> {
   updateTag(ORDERS_TAG);
   updateTag(PRODUCTS_TAG); // stock may have changed
 
+  // Emails go out after the shopper has been sent on, so they never slow checkout down.
+  const placedId = order.id;
+  after(async () => {
+    await sendOrderReceivedEmail(placedId);
+    await sendNewOrderAlert(placedId);
+  });
+
   // Send them to the confirmation page, which has its own address they can reload.
   redirect(`/order/${order.number}`);
 }
+
+const MAX_UNPAID_ORDERS = 3;
 
 class OutOfStockError extends Error {
   constructor(public productName: string) {
@@ -209,6 +241,9 @@ export async function uploadReceipt(_prev: ReceiptState, formData: FormData): Pr
     return { status: "error", message: "Please choose your receipt file." };
   }
 
+  const wait = hit(`receipt-ip:${await clientIp()}`, { max: 10, windowMinutes: 10 });
+  if (wait) return { status: "error", message: waitMessage(wait) };
+
   const recent = ((await cookies()).get(RECENT_ORDERS_COOKIE)?.value ?? "").split(",").filter(Boolean);
   const customer = await getCustomer();
   const order = await db.order.findFirst({
@@ -223,6 +258,8 @@ export async function uploadReceipt(_prev: ReceiptState, formData: FormData): Pr
   if (!saved.ok) return { status: "error", message: saved.error };
 
   await db.order.update({ where: { id: order.id }, data: { receiptPath: saved.name } });
+  // A new receipt replaces the old one; remove the old file so uploads can't pile up.
+  if (order.receiptPath && order.receiptPath !== saved.name) await deleteUpload("receipts", order.receiptPath);
   updateTag(ORDERS_TAG);
   return { status: "done" };
 }

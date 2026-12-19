@@ -20,7 +20,7 @@ const ROOT = process.env.UPLOADS_DIR
 export type UploadKind = "products" | "receipts";
 
 const RULES: Record<UploadKind, { maxBytes: number; types: FileType[] }> = {
-  products: { maxBytes: 8 * 1024 * 1024, types: ["jpg", "png", "webp"] },
+  products: { maxBytes: 5 * 1024 * 1024, types: ["jpg", "png", "webp"] },
   receipts: { maxBytes: 5 * 1024 * 1024, types: ["jpg", "png", "webp", "pdf"] },
 };
 

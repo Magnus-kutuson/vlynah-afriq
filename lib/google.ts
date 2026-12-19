@@ -24,7 +24,10 @@ function config() {
 }
 
 export function redirectUri(origin: string) {
-  return `${(process.env.SITE_URL ?? origin).replace(/\/$/, "")}/auth/google/callback`;
+  // In production this always comes from SITE_URL, never the request's Host header.
+  const base = process.env.SITE_URL ?? (process.env.NODE_ENV === "production" ? null : origin);
+  if (!base) throw new Error("SITE_URL isn't set.");
+  return `${base.replace(/\/$/, "")}/auth/google/callback`;
 }
 
 /** Random values kept in a short-lived cookie to check Google's reply belongs to this browser. */

@@ -10,8 +10,9 @@ generator client {
   output   = "../app/generated/prisma"
 }
 
+// Postgres, hosted on Neon (neon.tech). Addresses are in .env.
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // ---------- Shop ----------
@@ -174,6 +175,20 @@ model Customer {
 
   orders      Order[]
   resetTokens CustomerResetToken[]
+  emailTokens CustomerEmailToken[]
+}
+
+// Links emailed at sign-up to confirm the shopper owns their email address.
+model CustomerEmailToken {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique // only a hash is stored, never the link itself
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId])
 }
 
 model CustomerResetToken {
@@ -201,4 +216,20 @@ model ShopSettings {
   whatsappNumber    String @default("")
   freeDeliveryOver  Int? // empty = no free delivery offer
   nextOrderNumber   Int    @default(1001)
+}
+
+// ---------- Sign-in sessions ----------
+
+// One row per signed-in browser. The session cookie names its row, and every
+// check looks the row up, so signing out (which deletes it) ends that session
+// at once, even if someone copied the cookie.
+model Session {
+  id        String   @id @default(cuid())
+  kind      String // "admin" | "customer"
+  userId    String // an AdminUser or Customer id, depending on kind
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }

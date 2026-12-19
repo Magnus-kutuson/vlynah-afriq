@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { deleteDeliveryMethod, saveDeliveryMethod, type AdminResult } from "@/app/actions/admin";
 import { formatAmount } from "@/lib/money";
-import { AdminField, AdminInput, amountToInput, ResultMessage, SaveButton } from "./admin-form-ui";
+import { AdminField, AdminInput, amountToInput, ResultMessage, SaveButton } from "@/components/admin-ui";
 
 type Option = { id: string; name: string; note: string; fee: number; isActive: boolean };
 
