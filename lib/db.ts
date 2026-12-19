@@ -1,6 +1,6 @@
 import "server-only";
 
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/app/generated/prisma/client";
 
 // One shared database connection for the whole app.
@@ -12,7 +12,8 @@ function createClient() {
   if (!url) {
     throw new Error("DATABASE_URL is not set. Add it to the .env file.");
   }
-  return new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) });
+  // Neon's pooled address: many short connections are shared on Neon's side.
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 }
 
 const globalForPrisma = globalThis as unknown as {

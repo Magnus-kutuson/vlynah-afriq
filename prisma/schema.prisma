@@ -10,8 +10,9 @@ generator client {
   output   = "../app/generated/prisma"
 }
 
+// Postgres, hosted on Neon (neon.tech). Addresses are in .env.
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // ---------- Shop ----------
