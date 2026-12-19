@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Vlynah Afriq favicon: the needle-and-thread "VA" mark, with thicker strokes so it reads at tab size. -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="200" y1="50" x2="460" y2="630">
+      <stop offset="0" stop-color="#fbeeb8"/>
+      <stop offset="0.35" stop-color="#e6c35c"/>
+      <stop offset="0.7" stop-color="#c99a2e"/>
+      <stop offset="1" stop-color="#8f661c"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="12" fill="#0b0b0b"/>
+  <g transform="translate(4.5 4) scale(0.0935) translate(-40 -40)">
+    <g fill="none" stroke="url(#g)" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M215 615 L345 85 L480 615" stroke-width="26"/>
+      <path d="M259 435 H434" stroke-width="24"/>
+      <path d="M350 605 L528 118" stroke-width="28"/>
+      <path d="M528 118 C498 95 500 58 523 58 C547 58 549 96 528 104 C560 112 592 96 614 76" stroke-width="16"/>
+      <path d="M172 104 C118 66 46 96 60 152 C74 212 178 272 250 340" stroke-width="14"/>
+    </g>
+    <path d="M146 98.6 A20 20 0 0 1 184 85 L356 603.5 L344 608 Z" fill="url(#g)"/>
+    <path d="M176 122 L188 156" stroke="#0b0b0b" stroke-width="9" stroke-linecap="round"/>
+  </g>
+</svg>
