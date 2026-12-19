@@ -1,6 +1,8 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { after } from "next/server";
+import { sendOrderPaidEmail, sendOrderShippedEmail } from "@/lib/order-emails";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -57,7 +59,11 @@ async function changeStatus(orderId: string, to: OrderStatus, note?: string): Pr
 
   updateTag(ORDERS_TAG);
   if (to === "CANCELLED") updateTag(PRODUCTS_TAG);
-  return { ok: true };
+
+  // Let the shopper know, after the admin's page has updated.
+  if (to === "PAID") after(() => sendOrderPaidEmail(orderId));
+  if (to === "SHIPPED") after(() => sendOrderShippedEmail(orderId));
+  return { ok: true, message: to === "PAID" || to === "SHIPPED" ? "The customer has been emailed." : undefined };
 }
 
 export async function markOrderPaid(orderId: string) {
@@ -160,7 +166,7 @@ function firstError(error: z.ZodError) {
 /** Saves new photos from the form's "images" field. Returns stored names or an error. */
 async function savePhotos(formData: FormData): Promise<{ ok: true; names: string[] } | { ok: false; error: string }> {
   const files = formData.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length > 8) return { ok: false, error: "Please add at most 8 photos at a time." };
+  if (files.length > 4) return { ok: false, error: "Please add at most 4 photos at a time." };
   const names: string[] = [];
   for (const file of files) {
     const saved = await saveUpload("products", file);

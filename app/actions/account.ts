@@ -2,13 +2,14 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { safeNext } from "@/lib/customer-auth";
+import { getCustomer, safeNext } from "@/lib/customer-auth";
+import { sendEmailCheck } from "@/lib/email-check";
 import { db } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
-import { createSession, deleteSession } from "@/lib/session";
+import { emailServiceReady, sendEmail, siteUrl } from "@/lib/email";
+import { clear, clientIp, count, hit, waitMessage } from "@/lib/rate-limit";
+import { createSession, deleteAllSessions, deleteSession } from "@/lib/session";
 
 // Customer accounts: sign up, sign in, sign out and password reset.
 // Admin sign-in lives in app/actions/auth.ts and is completely separate.
@@ -33,10 +34,9 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+// Links in emails always use SITE_URL, never the request's Host header (which can be faked).
 async function siteOrigin() {
-  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, "");
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  return siteUrl();
 }
 
 const password = z.string().min(10, "Use at least 10 characters.").max(200);
@@ -59,6 +59,9 @@ export async function signUp(_prev: AccountState, formData: FormData): Promise<A
   }
   const email = parsed.data.email.toLowerCase();
 
+  const wait = hit(`signup-ip:${await clientIp()}`, { max: 5, windowMinutes: 60 });
+  if (wait) return { status: "error", message: waitMessage(wait) };
+
   const existing = await db.customer.findUnique({ where: { email }, select: { id: true, passwordHash: true } });
   if (existing) {
     // An account made with Google has no password yet: point them to Google.
@@ -73,6 +76,8 @@ export async function signUp(_prev: AccountState, formData: FormData): Promise<A
   const customer = await db.customer.create({
     data: { email, name: parsed.data.name, passwordHash: await bcrypt.hash(parsed.data.password, 12), lastLoginAt: new Date() },
   });
+  // They can look around straight away; ordering waits until they click the emailed link.
+  await sendEmailCheck(customer);
   await createSession("customer", customer.id, true);
   redirect(safeNext(parsed.data.next));
 }
@@ -90,32 +95,27 @@ export async function customerLogin(_prev: AccountState, formData: FormData): Pr
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: "Please enter your email and password." };
 
-  const customer = await db.customer.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
+  const email = parsed.data.email.toLowerCase();
+
+  // Per connection and per email; the per-email lock works the same for emails
+  // with no account, so it doesn't reveal who shops here. Counted before the
+  // slow password check so many tries sent at once can't slip extra guesses in.
+  const ipWait = hit(`login-ip:${await clientIp()}`, { max: 30, windowMinutes: LOCK_MINUTES });
+  if (ipWait) return { status: "error", message: waitMessage(ipWait) };
+  const failKey = `login-fail:${email}`;
+  if (count(failKey) >= MAX_ATTEMPTS) {
+    return { status: "error", message: `${waitMessage(LOCK_MINUTES)} Or use “Forgot password” to get back in now.` };
+  }
+  hit(failKey, { max: MAX_ATTEMPTS, windowMinutes: LOCK_MINUTES });
+
+  const customer = await db.customer.findUnique({ where: { email } });
   const now = new Date();
-
-  if (customer?.lockedUntil && customer.lockedUntil > now) {
-    const minutes = Math.ceil((customer.lockedUntil.getTime() - now.getTime()) / 60000);
-    return { status: "error", message: `Too many wrong tries. Please wait ${minutes} minute${minutes === 1 ? "" : "s"} and try again.` };
-  }
-
-  // Google-only accounts have no password: compare against a dummy so timing is the same.
+  // Google-only accounts have no password: compare against a dummy so timing is the same,
+  // and give the same answer, so the form doesn't reveal the account exists.
   const valid = await bcrypt.compare(parsed.data.password, customer?.passwordHash ?? (await getDummyHash()));
+  if (!customer || !customer.passwordHash || !valid) return { status: "error", message: WRONG_LOGIN };
 
-  if (!customer || !customer.passwordHash || !valid) {
-    if (customer && !customer.passwordHash) {
-      return { status: "error", message: "This account uses Google. Please use “Continue with Google”." };
-    }
-    if (customer) {
-      const attempts = customer.failedAttempts + 1;
-      const lock = attempts >= MAX_ATTEMPTS;
-      await db.customer.update({
-        where: { id: customer.id },
-        data: { failedAttempts: lock ? 0 : attempts, lockedUntil: lock ? new Date(now.getTime() + LOCK_MINUTES * 60000) : null },
-      });
-      if (lock) return { status: "error", message: `Too many wrong tries. Please wait ${LOCK_MINUTES} minutes and try again.` };
-    }
-    return { status: "error", message: WRONG_LOGIN };
-  }
+  clear(failKey);
 
   await db.customer.update({ where: { id: customer.id }, data: { failedAttempts: 0, lockedUntil: null, lastLoginAt: now } });
   await createSession("customer", customer.id, parsed.data.remember === "on");
@@ -127,6 +127,23 @@ export async function customerLogout() {
   redirect("/");
 }
 
+// ─── Email check ────────────────────────────────────────────────────────────
+
+/** "Send the link again" at checkout. */
+export async function resendEmailCheck(): Promise<AccountState> {
+  const customer = await getCustomer();
+  if (!customer) return { status: "error", message: "Please sign in again." };
+  if (customer.emailConfirmed) return { status: "done", message: "Your email is already confirmed. Reload the page to continue." };
+  const wait = hit(`email-check:${customer.id}`, { max: 3, windowMinutes: 60 });
+  if (wait) return { status: "error", message: waitMessage(wait) };
+  await sendEmailCheck(customer);
+  if (!emailServiceReady()) {
+    // Development without an email service: say so, rather than claim it was sent.
+    return { status: "done", message: "No email service is set up yet, so the link was printed in the terminal running the site instead." };
+  }
+  return { status: "done", message: `Sent. Check ${customer.email} (and the spam folder).` };
+}
+
 // ─── Password reset ─────────────────────────────────────────────────────────
 
 const RESET_SENT = "If there's an account with that email, a reset link is on its way. It works for 30 minutes.";
@@ -135,7 +152,12 @@ export async function requestCustomerReset(_prev: AccountState, formData: FormDa
   const parsed = z.email().max(200).safeParse(formData.get("email"));
   if (!parsed.success) return { status: "error", message: "Please enter a valid email address." };
 
-  const customer = await db.customer.findUnique({ where: { email: parsed.data.toLowerCase() } });
+  // Stops the form being used to flood an inbox (or use up the email allowance).
+  const email = parsed.data.toLowerCase();
+  const wait = hit(`reset-ip:${await clientIp()}`, { max: 5, windowMinutes: 15 }) ?? hit(`reset:${email}`, { max: 3, windowMinutes: 60 });
+  if (wait) return { status: "error", message: waitMessage(wait) };
+
+  const customer = await db.customer.findUnique({ where: { email } });
   if (customer) {
     await db.customerResetToken.deleteMany({ where: { customerId: customer.id, usedAt: null } });
     const token = randomBytes(32).toString("base64url");
@@ -164,19 +186,29 @@ export async function resetCustomerPassword(_prev: AccountState, formData: FormD
   const parsed = resetSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Please check the form." };
 
+  const expired = { status: "error", message: "This reset link has expired or was already used. Please ask for a new one." } as const;
   const record = await db.customerResetToken.findUnique({ where: { tokenHash: hashToken(parsed.data.token) } });
-  if (!record || record.usedAt || record.expiresAt < new Date()) {
-    return { status: "error", message: "This reset link has expired or was already used. Please ask for a new one." };
-  }
+  if (!record || record.usedAt || record.expiresAt < new Date()) return expired;
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-  await db.$transaction([
-    db.customerResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-    db.customer.update({
+  // Marks the link used only if it still isn't, so the same link can't be used twice at once.
+  const used = await db.$transaction(async (tx) => {
+    const claim = await tx.customerResetToken.updateMany({
+      where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (claim.count === 0) return false;
+    await tx.customer.update({
       where: { id: record.customerId },
       // Clicking the emailed link also proves they own the email.
       data: { passwordHash, failedAttempts: 0, lockedUntil: null, passwordChangedAt: new Date(), emailVerifiedAt: new Date() },
-    }),
-  ]);
+    });
+    return true;
+  });
+  if (!used) return expired;
+  // A new password signs them out on every device.
+  await deleteAllSessions("customer", record.customerId);
+  const customer = await db.customer.findUnique({ where: { id: record.customerId }, select: { email: true } });
+  if (customer) clear(`login-fail:${customer.email}`);
   return { status: "done", message: "Your password has been changed. You can now sign in." };
 }

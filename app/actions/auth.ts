@@ -2,12 +2,12 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
-import { createSession, deleteSession } from "@/lib/session";
+import { sendEmail, siteUrl } from "@/lib/email";
+import { clear, clientIp, count, hit, waitMessage } from "@/lib/rate-limit";
+import { createSession, deleteAllSessions, deleteSession } from "@/lib/session";
 
 const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
@@ -35,33 +35,25 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   if (!parsed.success) return { status: "error", message: "Please enter your email and password." };
   const email = parsed.data.email.toLowerCase();
 
+  // Two limits: per connection (stops one machine trying many accounts) and per
+  // email (stops many machines guessing one account). The per-email lock works
+  // the same for made-up emails, so it doesn't reveal which ones are admins.
+  // It's checked and counted before the slow password check, so sending many
+  // tries at once can't slip extra guesses through.
+  const ipWait = hit(`admin-login-ip:${await clientIp()}`, { max: 30, windowMinutes: LOCK_MINUTES });
+  if (ipWait) return { status: "error", message: waitMessage(ipWait) };
+  const failKey = `admin-login-fail:${email}`;
+  if (count(failKey) >= MAX_ATTEMPTS) {
+    return { status: "error", message: `${waitMessage(LOCK_MINUTES)} Or use “Forgot password” to get back in now.` };
+  }
+  hit(failKey, { max: MAX_ATTEMPTS, windowMinutes: LOCK_MINUTES });
+
   const admin = await db.adminUser.findUnique({ where: { email } });
   const now = new Date();
-
-  if (admin?.lockedUntil && admin.lockedUntil > now) {
-    const minutes = Math.ceil((admin.lockedUntil.getTime() - now.getTime()) / 60000);
-    return { status: "error", message: `Too many wrong tries. Please wait ${minutes} minute${minutes === 1 ? "" : "s"} and try again.` };
-  }
-
   const valid = await bcrypt.compare(parsed.data.password, admin?.passwordHash ?? (await getDummyHash()));
+  if (!admin || !valid) return { status: "error", message: GENERIC_LOGIN_ERROR };
 
-  if (!admin || !valid) {
-    if (admin) {
-      const attempts = admin.failedAttempts + 1;
-      const lock = attempts >= MAX_ATTEMPTS;
-      await db.adminUser.update({
-        where: { id: admin.id },
-        data: {
-          failedAttempts: lock ? 0 : attempts,
-          lockedUntil: lock ? new Date(now.getTime() + LOCK_MINUTES * 60000) : null,
-        },
-      });
-      if (lock) {
-        return { status: "error", message: `Too many wrong tries. The account is locked for ${LOCK_MINUTES} minutes.` };
-      }
-    }
-    return { status: "error", message: GENERIC_LOGIN_ERROR };
-  }
+  clear(failKey);
 
   await db.adminUser.update({
     where: { id: admin.id },
@@ -86,7 +78,12 @@ export async function requestPasswordReset(_prev: AuthState, formData: FormData)
   const parsed = z.email().max(200).safeParse(formData.get("email"));
   if (!parsed.success) return { status: "error", message: "Please enter a valid email address." };
 
-  const admin = await db.adminUser.findUnique({ where: { email: parsed.data.toLowerCase() } });
+  // Stops the form being used to flood an inbox (or use up the email allowance).
+  const email = parsed.data.toLowerCase();
+  const wait = hit(`admin-reset-ip:${await clientIp()}`, { max: 5, windowMinutes: 15 }) ?? hit(`admin-reset:${email}`, { max: 3, windowMinutes: 60 });
+  if (wait) return { status: "error", message: waitMessage(wait) };
+
+  const admin = await db.adminUser.findUnique({ where: { email } });
   if (admin) {
     // Only one live link at a time.
     await db.passwordResetToken.deleteMany({ where: { adminId: admin.id, usedAt: null } });
@@ -99,8 +96,7 @@ export async function requestPasswordReset(_prev: AuthState, formData: FormData)
       },
     });
 
-    const h = await headers();
-    const origin = process.env.SITE_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+    const origin = siteUrl();
     try {
       await sendEmail({
         to: admin.email,
@@ -127,18 +123,28 @@ export async function resetPassword(_prev: AuthState, formData: FormData): Promi
   const parsed = resetSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Please check the form." };
 
+  const expired = { status: "error", message: "This reset link has expired or was already used. Please ask for a new one." } as const;
   const record = await db.passwordResetToken.findUnique({ where: { tokenHash: hashToken(parsed.data.token) } });
-  if (!record || record.usedAt || record.expiresAt < new Date()) {
-    return { status: "error", message: "This reset link has expired or was already used. Please ask for a new one." };
-  }
+  if (!record || record.usedAt || record.expiresAt < new Date()) return expired;
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-  await db.$transaction([
-    db.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-    db.adminUser.update({
+  // Marks the link used only if it still isn't, so the same link can't be used twice at once.
+  const used = await db.$transaction(async (tx) => {
+    const claim = await tx.passwordResetToken.updateMany({
+      where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (claim.count === 0) return false;
+    await tx.adminUser.update({
       where: { id: record.adminId },
       data: { passwordHash, failedAttempts: 0, lockedUntil: null, passwordChangedAt: new Date() },
-    }),
-  ]);
+    });
+    return true;
+  });
+  if (!used) return expired;
+  // A new password signs them out on every device.
+  await deleteAllSessions("admin", record.adminId);
+  const admin = await db.adminUser.findUnique({ where: { id: record.adminId }, select: { email: true } });
+  if (admin) clear(`admin-login-fail:${admin.email}`);
   return { status: "done", message: "Your password has been changed. You can now sign in." };
 }
