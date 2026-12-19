@@ -10,7 +10,12 @@ import path from "node:path";
 // For hosting, point UPLOADS_DIR at a persistent disk, or swap this file for
 // cloud storage later without changing the rest of the code.
 
-const ROOT = path.resolve(process.env.UPLOADS_DIR ?? "uploads");
+// Scoped to the uploads folder so the build doesn't copy the whole project into
+// the server bundle ("dynamic filesystem access" warning). UPLOADS_DIR is read at
+// runtime only, so the build ignores it.
+const ROOT = process.env.UPLOADS_DIR
+  ? path.resolve(/*turbopackIgnore: true*/ process.env.UPLOADS_DIR)
+  : path.join(process.cwd(), "uploads");
 
 export type UploadKind = "products" | "receipts";
 

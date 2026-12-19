@@ -1,13 +1,12 @@
 import Link from "next/link";
+import { Logo } from "@/components/brand";
 import { cacheLife } from "next/cache";
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-gold">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-6 px-6 py-10">
-        <span className="text-xl font-bold tracking-[0.06em]">
-          VLYNAH <span className="text-xs font-medium tracking-[0.3em] text-gold">AFRIQ WEARS</span>
-        </span>
+        <Logo size="sm" />
         <nav aria-label="Footer" className="flex flex-wrap gap-6 text-sm">
           <a href="#instagram" className="text-gold hover:text-gold-light">Instagram</a>
           <a href="#whatsapp" className="text-gold hover:text-gold-light">WhatsApp</a>

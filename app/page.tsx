@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { AnnouncementBar, SiteHeader } from "@/components/site-header";
 import { formatPrice } from "@/lib/money";
 import { CATEGORIES, getHomeProducts, getShopSettings } from "@/lib/shop";
+import { LoadingNote } from "@/components/spinner";
 
 export default function HomePage() {
   return (
@@ -18,7 +19,7 @@ export default function HomePage() {
         <Hero />
         <PatternStrip />
         <section id="shop" className="mx-auto flex max-w-[1240px] scroll-mt-6 flex-col gap-8 px-6 py-[72px]">
-          <Suspense fallback={<p className="text-muted">Loading the collection…</p>}>
+          <Suspense fallback={<LoadingNote>Loading the collection…</LoadingNote>}>
             <HomeProducts />
           </Suspense>
         </section>

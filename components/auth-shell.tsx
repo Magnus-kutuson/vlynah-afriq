@@ -33,10 +33,9 @@ export function AuthShell({ eyebrow, title, text, image, children }: Props) {
             }}
           />
         )}
-        <Link href="/" className="relative flex w-fit flex-col leading-tight text-foreground hover:text-foreground">
-          <span className="text-[26px] font-bold tracking-[0.04em]">VLYNAH</span>
-          <span className="text-xs tracking-[0.32em] text-gold">AFRIQ WEARS</span>
-        </Link>
+        <div className="relative">
+          <Logo />
+        </div>
         <div className="relative flex max-w-[420px] flex-col gap-3.5">
           <span className="text-[13px] font-semibold tracking-[0.3em] text-gold">{eyebrow}</span>
           <span className="text-4xl font-bold leading-[1.1] sm:text-5xl">{title}</span>
