@@ -1,21 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AdminHeader } from "@/components/admin-header";
 import { getAdminSettings } from "@/lib/admin-data";
 import { DeliveryOptions } from "./delivery-options";
 import { SettingsForm } from "./settings-form";
 import { LoadingNote } from "@/components/spinner";
 
-export const metadata: Metadata = {
-  title: "Shop settings · Admin · Vlynah Afriq Wears",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = { title: "Shop settings" };
 
 export default function SettingsPage() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <AdminHeader current="/admin/settings" />
-      <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-10 px-6 py-12">
+    <div className="flex w-full max-w-[880px] flex-col gap-10">
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-semibold tracking-[0.3em] text-gold">SHOP ADMIN</span>
           <h1 className="text-4xl font-bold">Shop settings</h1>
@@ -24,7 +18,6 @@ export default function SettingsPage() {
         <Suspense fallback={<LoadingNote>Loading settings…</LoadingNote>}>
           <Settings />
         </Suspense>
-      </main>
     </div>
   );
 }
