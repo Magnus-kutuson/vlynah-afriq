@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { getCart, writeCartLines } from "@/lib/cart";
+import { getCustomer } from "@/lib/customer-auth";
 import { db } from "@/lib/db";
 import { ORDERS_TAG, RECENT_ORDERS_COOKIE } from "@/lib/orders";
 import { PRODUCTS_TAG } from "@/lib/shop";
@@ -55,6 +56,8 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
   if (!delivery) return { status: "error", message: "Please choose a delivery method." };
 
   const settings = await db.shopSettings.findUnique({ where: { id: 1 } });
+  // Signed-in shoppers get the order saved to their account; guests can still order.
+  const customer = await getCustomer();
   if (!settings?.bankAccountNumber) {
     return { status: "error", message: "Online orders are paused right now. Please contact us on WhatsApp to order." };
   }
@@ -102,6 +105,7 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
       return tx.order.create({
         data: {
           number,
+          customerId: customer?.id ?? null,
           email: input.email,
           phone: input.phone,
           firstName: input.firstName,

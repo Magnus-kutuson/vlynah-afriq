@@ -67,12 +67,12 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
     where: { id: admin.id },
     data: { failedAttempts: 0, lockedUntil: null, lastLoginAt: now },
   });
-  await createSession(admin.id, parsed.data.remember === "on");
+  await createSession("admin", admin.id, parsed.data.remember === "on");
   redirect("/admin");
 }
 
 export async function logout() {
-  await deleteSession();
+  await deleteSession("admin");
   redirect("/admin/login");
 }
 
