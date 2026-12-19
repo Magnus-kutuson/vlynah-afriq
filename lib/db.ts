@@ -16,11 +16,16 @@ function createClient() {
 }
 
 const globalForPrisma = globalThis as unknown as {
-  prisma?: ReturnType<typeof createClient>;
+  prisma?: { client: ReturnType<typeof createClient>; ctor: unknown };
 };
 
-export const db = globalForPrisma.prisma ?? createClient();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = db;
+// After `prisma generate` (e.g. a new table), the reloaded PrismaClient class
+// is a different object, so the old kept client is replaced instead of reused.
+let cached = globalForPrisma.prisma;
+if (!cached?.client || cached.ctor !== PrismaClient) {
+  void cached?.client?.$disconnect().catch(() => {});
+  cached = { client: createClient(), ctor: PrismaClient };
+  if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = cached;
 }
+
+export const db = cached.client;

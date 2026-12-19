@@ -54,6 +54,10 @@ model Order {
   id     String @id @default(cuid())
   number Int    @unique // shown to customers as #VA-1001
 
+  // The customer's account, if they were signed in (guests can still order)
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
   // Contact
   email String
   phone String // phone / WhatsApp
@@ -93,6 +97,7 @@ model Order {
 
   @@index([status])
   @@index([createdAt])
+  @@index([customerId])
 }
 
 model OrderItem {
@@ -148,6 +153,39 @@ model PasswordResetToken {
   createdAt DateTime  @default(now())
 
   @@index([adminId])
+}
+
+// ---------- Customer accounts ----------
+// Kept separate from AdminUser, so a shopper's account can never open the
+// admin area. Customers can sign up with a password, with Google, or both.
+
+model Customer {
+  id                String    @id @default(cuid())
+  email             String    @unique // stored in lower case
+  name              String    @default("")
+  passwordHash      String? // null when the customer only uses Google
+  googleId          String?   @unique // Google's "sub" id for this person
+  emailVerifiedAt   DateTime? // set when Google confirms the email
+  failedAttempts    Int       @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  passwordChangedAt DateTime? // sessions from before this time are signed out
+  createdAt         DateTime  @default(now())
+
+  orders      Order[]
+  resetTokens CustomerResetToken[]
+}
+
+model CustomerResetToken {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId])
 }
 
 // ---------- Shop settings (one row) ----------

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCartCount } from "@/lib/cart";
+import { getCustomer } from "@/lib/customer-auth";
 import { formatPrice } from "@/lib/money";
 import { getShopSettings } from "@/lib/shop";
 
@@ -29,6 +30,28 @@ export async function AnnouncementBar() {
 async function CartCount() {
   const count = await getCartCount();
   return <span>({count})</span>;
+}
+
+// Reads the sign-in cookie, so it streams in at request time.
+async function AccountLink() {
+  const customer = await getCustomer();
+  return customer ? <AccountLinkShell label="Account" href="/account" /> : <AccountLinkShell label="Sign in" href="/login" />;
+}
+
+function AccountLinkShell({ label, href }: { label?: string; href: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label={label ? undefined : "Your account"}
+      className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#3a3320] px-3.5 text-sm font-medium text-foreground hover:border-gold hover:text-gold"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+      </svg>
+      {label}
+    </Link>
+  );
 }
 
 export function Logo() {
@@ -60,7 +83,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link
             href="/#shop"
             aria-label="Search"
@@ -71,6 +94,9 @@ export function SiteHeader() {
               <path d="M20 20l-4-4" />
             </svg>
           </Link>
+          <Suspense fallback={<AccountLinkShell href="/account" />}>
+            <AccountLink />
+          </Suspense>
           <Link
             href="/cart"
             className="flex h-11 items-center gap-2 rounded-full bg-gold px-[18px] text-sm font-semibold text-background hover:bg-gold-light hover:text-background"
