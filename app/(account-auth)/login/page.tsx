@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Heading } from "@/components/auth-ui";
+import { CheckoutNote } from "@/components/auth-ui";
 import { GoogleButton, OrDivider } from "@/components/google-button";
 import { getCustomer, safeNext } from "@/lib/customer-auth";
 import { isGoogleConfigured } from "@/lib/google";
@@ -21,7 +22,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div className="flex flex-col gap-7">
-      <Heading title="Welcome back">Sign in to check out faster and see your orders.</Heading>
+      <Heading title="Welcome back">Sign in to check out and see your orders.</Heading>
       <Suspense fallback={<div className="h-[420px]" />}>
         <LoginBody searchParams={searchParams} />
       </Suspense>
@@ -37,6 +38,7 @@ async function LoginBody({ searchParams }: Pick<PageProps<"/login">, "searchPara
 
   return (
     <div className="flex flex-col gap-6">
+      {next === "/checkout" && <CheckoutNote />}
       <GoogleButton next={next} enabled={isGoogleConfigured()} />
       <OrDivider />
       <CustomerLoginForm next={next} notice={notice} />

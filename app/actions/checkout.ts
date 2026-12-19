@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { getCart, writeCartLines } from "@/lib/cart";
@@ -30,10 +31,39 @@ const checkoutSchema = z.object({
 
 export type CheckoutState =
   | { status: "idle" }
-  | { status: "error"; message: string; fieldErrors?: Record<string, string> }
+  | {
+      status: "error";
+      message: string;
+      fieldErrors?: Record<string, string>;
+      values?: Record<string, string>;
+      /** Their sign-in ended (e.g. it expired) while they were on the checkout page. */
+      needsSignIn?: boolean;
+    }
   | { status: "done"; orderNumber: number };
 
+// The typed-in details, sent back with an error so the form can keep them
+// (React clears a form after its action finishes).
+const KEPT_FIELDS = ["email", "phone", "firstName", "lastName", "street", "city", "region", "country"] as const;
+
 export async function placeOrder(_prev: CheckoutState, formData: FormData): Promise<CheckoutState> {
+  const result = await submitOrder(formData);
+  if (result.status !== "error") return result;
+  const values: Record<string, string> = {};
+  for (const key of KEPT_FIELDS) {
+    const v = formData.get(key);
+    if (typeof v === "string") values[key] = v.slice(0, 200);
+  }
+  return { ...result, values };
+}
+
+async function submitOrder(formData: FormData): Promise<CheckoutState> {
+  // Only shoppers with an account can order. The checkout page sends others to sign in,
+  // and this check makes sure the order code can't be called without one either.
+  const customer = await getCustomer();
+  if (!customer) {
+    return { status: "error", message: "You're no longer signed in. Please sign in again to place your order.", needsSignIn: true };
+  }
+
   const parsed = checkoutSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -56,8 +86,6 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
   if (!delivery) return { status: "error", message: "Please choose a delivery method." };
 
   const settings = await db.shopSettings.findUnique({ where: { id: 1 } });
-  // Signed-in shoppers get the order saved to their account; guests can still order.
-  const customer = await getCustomer();
   if (!settings?.bankAccountNumber) {
     return { status: "error", message: "Online orders are paused right now. Please contact us on WhatsApp to order." };
   }
@@ -105,7 +133,7 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
       return tx.order.create({
         data: {
           number,
-          customerId: customer?.id ?? null,
+          customerId: customer.id,
           email: input.email,
           phone: input.phone,
           firstName: input.firstName,
@@ -148,7 +176,8 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
   updateTag(ORDERS_TAG);
   updateTag(PRODUCTS_TAG); // stock may have changed
 
-  return { status: "done", orderNumber: order.number };
+  // Send them to the confirmation page, which has its own address they can reload.
+  redirect(`/order/${order.number}`);
 }
 
 class OutOfStockError extends Error {
@@ -172,7 +201,7 @@ async function rememberOrder(orderId: string) {
 
 export type ReceiptState = { status: "idle" } | { status: "error"; message: string } | { status: "done" };
 
-/** Upload a receipt after ordering. Only works for orders placed on this device. */
+/** Upload a receipt after ordering: for the signed-in shopper's own orders, or ones placed on this device. */
 export async function uploadReceipt(_prev: ReceiptState, formData: FormData): Promise<ReceiptState> {
   const orderNumber = Number(formData.get("orderNumber"));
   const file = formData.get("receipt");
@@ -181,8 +210,11 @@ export async function uploadReceipt(_prev: ReceiptState, formData: FormData): Pr
   }
 
   const recent = ((await cookies()).get(RECENT_ORDERS_COOKIE)?.value ?? "").split(",").filter(Boolean);
-  const order = await db.order.findFirst({ where: { number: orderNumber, id: { in: recent } } });
-  if (!order) return { status: "error", message: "We couldn't find that order on this device. Please send your receipt on WhatsApp." };
+  const customer = await getCustomer();
+  const order = await db.order.findFirst({
+    where: { number: orderNumber, OR: [{ id: { in: recent } }, ...(customer ? [{ customerId: customer.id }] : [])] },
+  });
+  if (!order) return { status: "error", message: "We couldn't find that order. Please sign in, or send your receipt on WhatsApp." };
   if (order.status !== "PAYMENT_TO_CHECK" && order.status !== "NOT_RECEIVED") {
     return { status: "error", message: "This order's payment has already been checked." };
   }

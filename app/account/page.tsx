@@ -83,7 +83,9 @@ async function Account() {
             {orders.map((o) => (
               <li key={o.number} className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 last:border-b-0">
                 <div className="flex flex-col">
-                  <span className="font-semibold">{orderLabel(o.number)}</span>
+                  <Link href={`/order/${o.number}`} className="font-semibold text-foreground underline-offset-4 hover:text-gold hover:underline">
+                    {orderLabel(o.number)}
+                  </Link>
                   <span className="text-sm text-muted">
                     {o.createdAt.toLocaleDateString("en-GH", { day: "numeric", month: "short", year: "numeric" })} ·{" "}
                     {o._count.items} item{o._count.items === 1 ? "" : "s"}
